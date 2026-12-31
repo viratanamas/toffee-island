@@ -648,25 +648,29 @@ const foodHP=i=>Math.round(30*1.8**i);
 const beeLv=(k,st)=>k==='b'?st.b:st[k]+1,beeCost=(k,st)=>10*beeLv(k,st); /* 10, 20, 30... counting in tens */
 const PER=5; /* foods in each world */
 const beeNames={b:'More ants',sp:'Faster',str:'Stronger'};
-const beeMax={b:60,sp:12,str:20};
+const beeMax={b:Infinity,sp:12,str:Infinity},SHOWN=80;
+/* 12,840 and then 1.2 million, so big numbers can be read aloud */
+const num=n=>{n=Math.floor(n);if(n<1e6)return n.toLocaleString('en');const u=['million','billion','trillion','quadrillion','quintillion'];let k=0,v=n/1e6;while(v>=999.95&&k<u.length-1){v/=1000;k++}return(v>=1e4?Math.floor(v).toLocaleString('en'):+v.toFixed(1))+' '+u[k]};
+/* a pack of n costs what buying them one by one costs. The biggest pack that fits the team and the crumbs is offered */
+const packCost=(k,st,n)=>{const l=beeLv(k,st);return 10*(n*l+n*(n-1)/2)},beePack=(k,st)=>{if(beeMax[k]<1e9)return 1;let n=1,l=beeLv(k,st);while(n*50<=l&&packCost(k,st,n*10)<=st.h)n*=10;return n};
 const bite=st=>1+st.str;
 function beeRate(st){const legs=.6+.18*st.sp;return st.b*bite(st)*legs/3}
 function beeInit(){if(!Array.isArray(S.ant))S.ant=[null,null,null,null];const st={h:0,b:1,sp:0,str:0,fi:0,hp:foodHP(0),...(S.ant[S.who]||{})};G.st=st;G.bees=[];G.gold=null;G.goldIn=1e9;G.pops=[];G.wqOn=false;G.crumbs=[];
   const away=st.t?Math.min(3600,(Date.now()-st.t)/1000):0,earned=Math.floor(away*beeRate(st)*.25);
-  for(let i=0;i<st.b;i++)G.bees.push(newAnt(i*.7));
-  beeAsk();beeBar();if(earned>0){st.h+=earned;say2(`Your ants found ${earned} crumbs while you were away!`,'#7a5233');speak('Your ants found crumbs while you were away!')}else speak('Watch your ants eat the food! Buy more ants to eat it faster.')}
+  const nb=Math.min(SHOWN,st.b);for(let i=0;i<nb;i++)G.bees.push(newAnt(i*Math.min(.7,14/nb)));
+  beeAsk();beeBar();if(earned>0){st.h+=earned;say2(`Your ants found ${num(earned)} crumbs while you were away!`,'#7a5233');speak('Your ants found crumbs while you were away!')}else speak('Watch your ants eat the food! Buy more ants to eat it faster.')}
 function newAnt(wait){return{s:0,x:0,y:0,a:R(0,628)/100,k:R(0,100)/100,wait:wait||0,tx:0,ty:0,load:0}}
 function beeSave(){if(!G||G.g!=='bee')return;S.ant[S.who]={...G.st,t:Date.now()};save()}
-function beeAsk(){if(G.wqOn)return;const f=FOODS[G.st.fi%FOODS.length],t='Crumbs '+Math.floor(G.st.h);$('hant').textContent='🐜 '+G.st.b;if($('qt').textContent!==t){$('qh').textContent=`${G.st.tro?'🏆'.repeat(Math.min(5,G.st.tro))+(G.st.tro>5?' x'+G.st.tro:'')+' ':''}${W>=900?`World ${Math.floor(G.st.fi/PER)+1}, food ${G.st.fi%PER+1} of ${PER}: the ${f[1]}`:`Food ${G.st.fi%PER+1} of ${PER}`}`;$('qt').className='';$('qt').textContent=t}}
-function beeBar(){const st=G.st;$('beebar').querySelectorAll('button').forEach(b=>{const k=b.dataset.u,c=beeCost(k,st),max=st[k]>=beeMax[k],lv=beeLv(k,st);b.innerHTML=`<span>${beeNames[k]} <small>level ${lv}</small></span><b>${max?'All done!':c+' crumbs'}</b>`;b.disabled=max||st.h<c})}
-$('beebar').addEventListener('pointerdown',e=>{const b=e.target.closest('button');if(!b||!G||G.g!=='bee')return;e.preventDefault();const k=b.dataset.u,st=G.st,c=beeCost(k,st);if(st.h<c||st[k]>=beeMax[k])return;st.h-=c;st[k]++;
-  if(k==='b')G.bees.push(newAnt(0));notes([523,659,784],.07,.13);beeBar();$('qt').textContent='';beeAsk();beeSave()});
+function beeAsk(){if(G.wqOn)return;const f=FOODS[G.st.fi%FOODS.length],t='Crumbs '+num(G.st.h);$('hant').textContent='🐜 '+(G.st.b>=(W<400?1e4:1e5)&&W<900?(G.st.b<1e6?Math.floor(G.st.b/1e3)+'k':+(G.st.b/1e6).toFixed(1)+'m'):num(G.st.b));if($('qt').textContent!==t){$('qh').textContent=`${G.st.tro>3&&W<900?'🏆 x'+G.st.tro+' ':G.st.tro?'🏆'.repeat(Math.min(5,G.st.tro))+(G.st.tro>5?' x'+G.st.tro:'')+' ':''}${W<900&&G.st.h>=1e6?'':W>=900?`World ${Math.floor(G.st.fi/PER)+1}, food ${G.st.fi%PER+1} of ${PER}: the ${f[1]}`:`Food ${G.st.fi%PER+1} of ${PER}`}`;$('qt').className='';$('qt').textContent=t}}
+function beeBar(){const st=G.st;$('beebar').querySelectorAll('button').forEach(b=>{const k=b.dataset.u,n=beePack(k,st),c=packCost(k,st,n),max=st[k]>=beeMax[k],lv=beeLv(k,st),t=`<span>${beeNames[k]} <small>${n>1?'+'+num(n):'level '+num(lv)}</small></span><b>${max?'All done!':num(c)+(c<(W<600?1e4:1e6)?' crumbs':'')}</b>`;if(b.dataset.t!==t){b.dataset.t=t;b.innerHTML=t}b.disabled=max||st.h<c})}
+$('beebar').addEventListener('pointerdown',e=>{const b=e.target.closest('button');if(!b||!G||G.g!=='bee')return;e.preventDefault();const k=b.dataset.u,st=G.st,n=beePack(k,st),c=packCost(k,st,n);if(st.h<c||st[k]>=beeMax[k])return;st.h-=c;st[k]+=n;if(n>1)say2(k==='b'?`${num(n)} more ants!`:'Much stronger!','#7a5233');
+  if(k==='b')for(let i=0;i<n&&G.bees.length<SHOWN;i++)G.bees.push(newAnt(i*.2));notes([523,659,784],.07,.13);beeBar();$('qt').textContent='';beeAsk();beeSave()});
 /* the space between the Next world bar and the three buttons */
 const beeTop=()=>W>=600?88:140,beeBot=()=>H-(W>=600&&H>520?(W>=900?98:86):W>=600?72:90);
 const hole=()=>{const r=Math.max(H<450?30:40,Math.min(W,H)*.075);return{x:Math.max(W*.16,r*2.3+6),y:Math.min(H*.74,beeBot()-r*1.4),r}};
 const food=()=>{const s=Math.max(.45,Math.min(1,.45+.55*G.st.hp/foodHP(G.st.fi))),big=Math.min(1.5,.8+.07*G.st.fi);const t=beeTop()+34,z=beeBot()-t;return{x:W*(W>=600?.62:.66),y:t+z*(W>=600?.47:.4),r:Math.min(Math.min(W,H)*.19*big,(z-44)/2)*s}};
 function chomp(n,x,y,byTap){const st=G.st;n=Math.min(n,st.hp);st.hp-=n;if(byTap){st.h+=n;G.pops.push({x,y:y-20,t:.9,s:'+'+n})}
-  for(let i=0;i<3;i++)G.crumbs.push({x,y,vx:R(-120,120),vy:R(-220,-60),t:.6});
+  for(let i=0;i<3;i++)G.crumbs.length<90&&G.crumbs.push({x,y,vx:R(-120,120),vy:R(-220,-60),t:.6});
   if(st.hp<=0){const f=FOODS[st.fi%FOODS.length],fd=food();burst(fd.x,fd.y,'#f5ae34');burst(fd.x,fd.y,'#ffffff');win();got(fd.x,fd.y);say2(S.indo?`Yum! ${f[1]} = ${f[2]}`:`Yum! ${f[1]}`,'#7a5233');speak(`Yum! The ants ate the ${f[1]}!`);st.fi++;st.hp=foodHP(st.fi);beeSave();if(st.fi%PER===0)setTimeout(()=>G&&G.g==='bee'&&pianoStart(),1400)}
   $('qt').textContent='';beeAsk();beeBar()}
 function beeTap(){}
@@ -688,9 +692,9 @@ function beeStep(dt){const st=G.st,h=hole(),f=food(),speed=Math.min(W,H)*(.16+.0
   const frac=st.hp/foodHP(st.fi);cx.fillStyle='#0004';cx.fillRect(f.x-60,f.y+f.r+16,120,12);cx.fillStyle='#2f7d5b';cx.fillRect(f.x-60,f.y+f.r+16,120*frac,12);
   for(const b of G.bees){if(G.piano){drawAnt(b.x||h.x,b.y||h.y,b.a,Math.max(11,Math.min(W,H)*.025),b.s===1);continue}if(b.wait>0){b.wait-=dt;continue}if(!b.x){b.x=h.x;b.y=h.y}
     if(b.s===0&&!b.tx){const a=R(0,628)/100;b.tx=f.x+Math.cos(a)*f.r*.8;b.ty=f.y+Math.sin(a)*f.r*.6}
-    if(b.s===2){b.w-=dt;if(b.w<=0){b.s=1;b.load=Math.min(bite(st),Math.max(1,st.hp));chomp(b.load,b.x,b.y,false);b.tx=h.x;b.ty=h.y}}
+    if(b.s===2){b.w-=dt;if(b.w<=0){b.s=1;b.load=Math.min(Math.round(bite(st)*Math.max(1,st.b/G.bees.length)),Math.max(1,st.hp));chomp(b.load,b.x,b.y,false);b.tx=h.x;b.ty=h.y}}
     else{const dx=b.tx-b.x,dy=b.ty-b.y,d=Math.hypot(dx,dy),v=speed*dt;b.a=Math.atan2(dy,dx);
-      if(d<v){b.x=b.tx;b.y=b.ty;if(b.s===0){b.s=2;b.w=.45}else{st.h+=b.load;G.pops.push({x:h.x+R(-15,15),y:h.y-h.r*.6,t:.8,s:'+'+b.load});b.load=0;b.s=0;b.tx=0}}
+      if(d<v){b.x=b.tx;b.y=b.ty;if(b.s===0){b.s=2;b.w=.45}else{st.h+=b.load;if(st.b<=SHOWN||!G.pops.some(p=>p.t>.45))G.pops.push({x:h.x+R(-15,15),y:h.y-h.r*.6,t:.8,s:'+'+num(b.load)});b.load=0;b.s=0;b.tx=0}}
       else{b.x+=dx/d*v+Math.sin(G.t*12+b.k*40)*.6;b.y+=dy/d*v}}
     drawAnt(b.x,b.y,b.a,Math.max(11,Math.min(W,H)*.025),b.s===1)}
   G.crumbs=G.crumbs.filter(c=>(c.t-=dt)>0);for(const c of G.crumbs){c.vy+=600*dt;c.x+=c.vx*dt;c.y+=c.vy*dt;circ(c.x,c.y,4,'#e8b46a')}
